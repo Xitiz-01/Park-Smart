@@ -4,7 +4,7 @@ Clerk is replacing Better Auth as ParkSmart's identity provider, in three steps:
 
 | Step | Backend | Frontend | Production sign-in |
 |---|---|---|---|
-| Phase 4 (now) | accepts Clerk session tokens **and** Better Auth cookies | Better Auth | Better Auth, unchanged |
+| Phase 4 (now) | accepts Clerk tokens **and** Better Auth cookies, on every route and the Socket.IO handshake | Better Auth | Better Auth, unchanged |
 | Phase 5 | both | Clerk | Clerk |
 | End of Phase 5 | Better Auth removed | Clerk | Clerk |
 
@@ -21,7 +21,42 @@ MongoDB stays the authority on **role** and **status**. Clerk supplies identity:
 
 With `CLERK_ENABLED=false` (production today), Bearer headers are ignored, and nothing about sign-in changes.
 
+Routes keep their guards: `requirePermission(…)` is now `authorize({ permissions: [...] })`, and `authorize({ roles, permissions })` is available for new routes. Both read the role from MongoDB, never from Clerk's metadata. `tests/clerkRoutes.integration.test.js` checks every role against the protected routes, signed in with Clerk.
+
 Tokens are checked with `verifyToken` from `@clerk/express`, with `authorizedParties` set to the frontend origins. If `CLERK_JWT_KEY` is set, no network call is needed; otherwise Clerk's JWKS is fetched and cached. The API doesn't mount `clerkMiddleware()`. The frontend is on a different origin and sends a Bearer token, so there's no `__session` cookie to handshake. One `verifySessionToken` call then serves HTTP and the Socket.IO handshake (4B) alike. `requireAuth()` isn't used: it redirects, and Clerk now marks it deprecated.
+
+## `GET /api/v1/me`
+
+This is the profile the frontend routes on from Phase 5. It's built from MongoDB only:
+
+```json
+{
+  "user": { "id", "email", "name", "phone", "role", "status": "active|suspended", "emailVerified",
+            "onboarding": { "intendedRole": "customer|vendor", "state": "complete|vendor_applicant" } },
+  "signedInWith": "clerk|better-auth",
+  "permissions": ["parking:read", "…"],
+  "vendor": null | { "verificationStatus", "vendorStatus", "approved",
+                     "verification": null | { "overallStatus", "bankStatus", "payoutEligible" } }
+}
+```
+
+`payoutEligible` is the existing rule, unchanged: `overallStatus === VERIFIED && bankStatus === VERIFIED`. Suspended accounts get 403. `/api/me` is the deprecated alias.
+
+## Socket.IO
+
+A browser can't set headers on a WebSocket. So with Clerk on, the client sends its token in the handshake as `io(url, { auth: { token } })`, and only Clerk decides, as for HTTP. Without a token, Better Auth's cookie on the handshake decides, as before.
+
+The server, not the client, puts each socket in two rooms: `user:<id>` and `role:<role>`. `availability:changed` is still broadcast to every signed-in socket, so nothing about live availability changes.
+
+## Role changes stay in step
+
+MongoDB changes first. Then `auth/identitySync.js` updates Better Auth's copy of the role (while Better Auth exists) and Clerk's `publicMetadata`. Both writes happen on the server, so an admin signed in either way can manage accounts signed in either way. This applies to:
+
+- the admin UI's role change: it works for Clerk-only users, and no longer needs the admin's Better Auth cookie;
+- vendor approval: it also ends the `vendor_applicant` onboarding state;
+- vendor rejection and suspension.
+
+A Clerk user's profile edits go to MongoDB only; there's no Better Auth session to update.
 
 ## Provisioning
 
@@ -34,7 +69,7 @@ Tokens are checked with `verifyToken` from `@clerk/express`, with `authorizedPar
 - **Races**: simultaneous first requests create one user. The unique `clerkId` and `email` indexes decide, and the losers read the winner's row.
 - **Sign-up intent**: the frontend passes `unsafeMetadata.intendedRole`. It's written by the browser, so only `customer` and `vendor` are honoured; anything else, admin roles included, becomes `customer`.
 - **Vendor sign-ups**: someone who picks "I operate parking" starts as `role: customer` with `onboarding: { intendedRole: 'vendor', state: 'vendor_applicant' }`. That keeps today's rule: only an admin's approval makes a `vendor`, and vendor tools need an approved, active vendor profile.
-- **Admin roles** are granted only by `npm run admin:grant` (Phase 4B) or by a super-admin.
+- **Admin roles** are granted only by `npm run admin:grant` (below) or by a super-admin.
 - **After a user is created or linked**, `{ role, onboardingState, intendedRole }` is written to Clerk's `publicMetadata`. If that write fails it's logged, not retried inline: MongoDB already holds the truth.
 - **Status**: `user.status` is `active` or `suspended`, derived from `isActive`. A suspended account gets 403.
 
@@ -53,6 +88,24 @@ Subscribe it to `user.created`, `user.updated` and `user.deleted`.
 - **Deletes**: `user.deleted` deactivates the account (`isActive: false`, `clerkDeletedAt`) and keeps the row, because bookings and the ledger reference it. A late update never reactivates it.
 - **Identity conflicts** (an unverified email matching an existing account) are acknowledged with `skipped: true` and logged, because retrying can't fix them.
 - Other event types are acknowledged with `ignored`.
+
+## Operations scripts
+
+Both are dry runs unless given `--apply --confirm-db=<database>`, where the database is the one the script reports it connected to. Both need only `MONGODB_URI`; Clerk keys (`CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`) are needed to apply, and `CLERK_ENABLED` isn't. Each apply writes an `auditlogs` entry.
+
+**`npm run admin:grant -- --email <email> --role admin|super_admin`**
+- Sets the role in MongoDB, then mirrors it to Better Auth and Clerk.
+- Refuses vendors: suspend or reject the vendor first.
+- Running it again is a no-op.
+
+**`npm run auth:migrate-better-auth`**
+- **Who it covers:** every account without a `clerkId`. Each one is linked to the Clerk user with the same email, or a Clerk user is created for it.
+- **Passwords move as-is.** ParkSmart's Better Auth and the older accounts both hash with **bcrypt**. The digest is sent as `password_digest` with `password_hasher: bcrypt`, which Clerk checks natively, so people keep their passwords.
+  - Accounts with no digest, or one that isn't bcrypt (counted as `unsupportedHash`), are created without a password and sign in with an email code or a password reset.
+- **Emails:** verified emails are created verified. Unverified ones are created `reserved`: they can sign in, and nobody else can claim them.
+- **Deactivated accounts** are created banned.
+- **Re-running** skips linked accounts. Emails are printed masked (`a***@example.com`).
+- The dry run reads MongoDB and, with Clerk keys, checks which emails Clerk already has. It writes nothing.
 
 ## Testing without Clerk
 
@@ -78,4 +131,4 @@ None of this is needed until Phase 5. Phase 4 merges with Clerk switched off.
    - `CLERK_AUTHORIZED_PARTIES` = the frontend origin
    - optionally `CLERK_JWT_KEY`
 4. **Vercel.** Set `VITE_CLERK_PUBLISHABLE_KEY`.
-5. **Existing users.** `npm run auth:migrate-better-auth` (Phase 4B) imports them, dry run first.
+5. **Existing users.** Run `npm run auth:migrate-better-auth` against the production database with the production Clerk keys: dry run first, review it, then `--apply --confirm-db=<database>`. Run it after the webhook is set up and before the frontend switches.

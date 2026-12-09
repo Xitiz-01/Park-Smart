@@ -3,7 +3,8 @@ const Booking = require('../models/Booking');
 const ParkingSlot = require('../models/ParkingSlot');
 const VendorProfile = require('../models/VendorProfile');
 const mongoose = require('mongoose');
-const { setAuthUserRole, setAuthAccountActive } = require('../auth/betterAuthBridge');
+const { setAuthAccountActive } = require('../auth/betterAuthBridge');
+const { syncIdentityRole } = require('../auth/identitySync');
 
 // @desc    Get dashboard stats
 // @route   GET /api/admin/dashboard
@@ -108,10 +109,8 @@ const setUserAdminRole = async (req, res) => {
     }
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-    if (!user.authUserId) {
-      return res
-        .status(409)
-        .json({ success: false, message: 'Migrate this user to Better Auth before changing its role' });
+    if (!user.authUserId && !user.clerkId) {
+      return res.status(409).json({ success: false, message: 'This user has not signed in yet' });
     }
     if (user.role === 'super_admin') {
       return res
@@ -127,10 +126,11 @@ const setUserAdminRole = async (req, res) => {
       return res.status(400).json({ success: false, message: 'You cannot change your own administrative role' });
     }
 
-    const authRole = nextRole === 'admin' ? 'admin' : 'user';
-    await setAuthUserRole({ headers: req.headers, userId: user.authUserId, role: authRole });
+    // MongoDB decides; Better Auth and Clerk are updated server-side, so this
+    // works whichever way the acting admin signed in.
     user.role = nextRole;
     await user.save();
+    await syncIdentityRole(user, { clerk: req.app.get('clerk') });
     return res.json({ success: true, message: `User role changed to ${nextRole}`, user });
   } catch (error) {
     return res.status(error.statusCode || 500).json({
@@ -185,6 +185,7 @@ const updateVendorStatus = async (req, res, action) => {
       const user = await User.findById(vendor.userId);
       if (!user) return res.status(404).json({ success: false, message: 'Vendor user account not found' });
       user.role = 'vendor';
+      if (user.onboarding?.state === 'vendor_applicant') user.onboarding.state = 'complete';
       await user.save();
       vendor.verificationStatus = 'approved';
       vendor.vendorStatus = 'active';
@@ -199,6 +200,7 @@ const updateVendorStatus = async (req, res, action) => {
         await user.save();
         throw error;
       }
+      await syncIdentityRole(user, { clerk: req.app.get('clerk') });
     } else {
       if (action === 'suspend' && vendor.vendorStatus !== 'active') {
         return res.status(409).json({ success: false, message: 'Only an active vendor can be suspended' });
@@ -207,6 +209,7 @@ const updateVendorStatus = async (req, res, action) => {
       if (user && !['admin', 'super_admin'].includes(user.role)) {
         user.role = 'customer';
         await user.save();
+        await syncIdentityRole(user, { clerk: req.app.get('clerk') });
       }
       if (action === 'reject') {
         vendor.verificationStatus = 'rejected';

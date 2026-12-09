@@ -8,6 +8,8 @@
     "dev": "nodemon server.js",
     "worker": "node worker.js",
     "seed": "node scripts/seed.js",
+    "admin:grant": "node scripts/adminGrant.js",
+    "auth:migrate-better-auth": "node scripts/migrateBetterAuthToClerk.js",
     "migrate:user-roles": "node scripts/migrateUserRoles.js",
     "migrate:better-auth": "node scripts/migrateBetterAuthUsers.js",
     "migrate:parking-slot-indexes": "node scripts/migrateParkingSlotIndexes.js",

@@ -20,7 +20,7 @@ const { connectMongo, disconnectMongo } = require('./src/platform/db');
 const { getRedis, closeRedis } = require('./src/platform/redis');
 const { createShutdown, installProcessHandlers } = require('./src/platform/lifecycle');
 const { createApp } = require('./src/app');
-const { authenticateSocket } = require('./middleware/authMiddleware');
+const { createSocketAuthenticator } = require('./middleware/authMiddleware');
 const { closeBetterAuth } = require('./auth/betterAuthBridge');
 
 const { allowedOrigins } = config;
@@ -35,7 +35,7 @@ const io = new Server(server, {
 });
 app.set('io', io);
 
-io.use(authenticateSocket);
+io.use(createSocketAuthenticator(() => app.get('clerk')));
 io.on('connection', (socket) => {
   socket.emit('socket:connected', { connected: true });
 });

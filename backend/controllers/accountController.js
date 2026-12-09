@@ -5,6 +5,7 @@ const { updateCurrentAuthUser } = require('../auth/betterAuthBridge');
 const publicUser = (user) => ({
   _id: user._id,
   authUserId: user.authUserId,
+  clerkId: user.clerkId,
   name: user.name,
   email: user.email,
   phone: user.phone,
@@ -31,7 +32,11 @@ const updateProfile = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Name and phone are required' });
     }
 
-    await updateCurrentAuthUser({ headers: req.headers, data: { name, phone } });
+    // Better Auth keeps its own copy of name and phone; a Clerk sign-in has
+    // no Better Auth session to update, and MongoDB is the profile of record.
+    if (req.auth?.provider !== 'clerk') {
+      await updateCurrentAuthUser({ headers: req.headers, data: { name, phone } });
+    }
     const user = await User.findByIdAndUpdate(req.user._id, { name, phone }, { new: true, runValidators: true });
     return res.json({ success: true, user: publicUser(user) });
   } catch {

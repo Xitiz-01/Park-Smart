@@ -10,6 +10,7 @@ const {
   sessionFromClaims,
 } = require('../src/platform/auth/providers');
 const { bearerToken } = require('../middleware/authMiddleware');
+const { authorize, requirePermission } = require('../auth/permissions');
 
 const base = { NODE_ENV: 'test' };
 const problemsOf = (source) => {
@@ -150,4 +151,37 @@ test('the Clerk provider answers null for a malformed token without calling Cler
   });
   assert.equal(provider.name, 'clerk');
   assert.equal(await provider.verifySessionToken('not-a-jwt'), null);
+});
+
+test('authorize checks roles and permissions from the ParkSmart user, never the token', () => {
+  const run = (guard, user) => {
+    const res = {
+      statusCode: 200,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(body) {
+        this.body = body;
+        return this;
+      },
+    };
+    let passed = false;
+    guard({ user }, res, () => {
+      passed = true;
+    });
+    return passed ? 'next' : `${res.statusCode} ${res.body.message}`;
+  };
+  const adminsWhoList = authorize({ roles: ['admin', 'super_admin'], permissions: ['user:list'] });
+  assert.equal(run(adminsWhoList, undefined), '401 Authentication required');
+  assert.equal(run(adminsWhoList, { role: 'customer' }), '403 Your role does not have access to this');
+  assert.equal(run(adminsWhoList, { role: 'admin' }), 'next');
+  assert.equal(
+    run(authorize({ permissions: ['admin:create'] }), { role: 'admin' }),
+    '403 Missing permission: admin:create',
+  );
+  assert.equal(run(authorize({ permissions: ['admin:create'] }), { role: 'super_admin' }), 'next');
+  assert.equal(run(requirePermission('slot:manage-own'), { role: 'vendor' }), 'next');
+  assert.equal(run(requirePermission('slot:manage-own'), { role: 'admin' }), '403 Missing permission: slot:manage-own');
+  assert.equal(run(authorize(), { role: 'unknown' }), 'next', 'no rule means signed in is enough');
 });
