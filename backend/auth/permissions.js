@@ -50,14 +50,31 @@ const hasPermission = (userOrRole, permission) => {
   return Boolean(role && ROLE_PERMISSIONS[role]?.includes(permission));
 };
 
-const requirePermission = (permission) => (req, res, next) => {
-  if (!req.user) {
-    return res.status(401).json({ success: false, message: 'Authentication required' });
-  }
-  if (!hasPermission(req.user, permission)) {
-    return res.status(403).json({ success: false, message: `Missing permission: ${permission}` });
-  }
-  next();
-};
+/**
+ * Route guard by role and/or permission: the signed-in user must hold one
+ * of `roles` (when given) and every one of `permissions` (when given).
+ * Roles come from MongoDB, never from the identity provider's metadata.
+ *
+ * @param {{ roles?: string[], permissions?: string[] }} rule
+ */
+const authorize =
+  ({ roles, permissions = [] } = {}) =>
+  (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: 'Authentication required' });
+    }
+    if (roles && !roles.includes(req.user.role)) {
+      return res.status(403).json({ success: false, message: 'Your role does not have access to this' });
+    }
+    const missing = permissions.find((permission) => !hasPermission(req.user, permission));
+    if (missing) {
+      return res.status(403).json({ success: false, message: `Missing permission: ${missing}` });
+    }
+    return next();
+  };
 
-module.exports = { ROLE_PERMISSIONS, hasPermission, requirePermission };
+const permissionsFor = (role) => [...(ROLE_PERMISSIONS[role] || [])];
+
+const requirePermission = (permission) => authorize({ permissions: [permission] });
+
+module.exports = { ROLE_PERMISSIONS, hasPermission, requirePermission, authorize, permissionsFor };

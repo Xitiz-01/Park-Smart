@@ -108,17 +108,36 @@ const protect = async (req, res, next) => {
   }
 };
 
-const authenticateSocket = async (socket, next) => {
+/**
+ * Socket.IO handshake guard. With Clerk on, the client sends its Clerk
+ * token as `auth: { token }` (browsers can't set headers on a WebSocket)
+ * and only Clerk decides, as for HTTP; otherwise Better Auth's cookie on
+ * the handshake request decides. The server, not the client, picks the
+ * rooms: one per user and one per role. `availability:changed` stays a
+ * broadcast to every signed-in socket.
+ *
+ * @param {() => ({ provider: object, logger?: object } | null)} getClerk
+ */
+const createSocketAuthenticator = (getClerk) => async (socket, next) => {
   try {
-    const identity = await authenticate(socket.request.headers);
+    const clerk = getClerk();
+    const handshakeToken = socket.handshake?.auth?.token;
+    const headers =
+      clerk?.provider && typeof handshakeToken === 'string' && handshakeToken
+        ? { ...socket.request.headers, authorization: `Bearer ${handshakeToken}` }
+        : socket.request.headers;
+    const identity = await authenticate(headers, clerk);
     if (!identity?.user?.isActive) return next(new Error('Authentication required'));
     socket.auth = identity.authSession;
     socket.user = identity.user;
+    socket.join([`user:${identity.user._id}`, `role:${identity.user.role}`]);
     return next();
   } catch {
     return next(new Error('Authentication required'));
   }
 };
+
+const authenticateSocket = createSocketAuthenticator(() => null);
 
 const adminOnly = requirePermission('parking:manage-all');
 
@@ -128,6 +147,7 @@ module.exports = {
   adminOnly,
   requirePermission,
   authenticateSocket,
+  createSocketAuthenticator,
   resolveDomainUser,
   authenticate,
   bearerToken,

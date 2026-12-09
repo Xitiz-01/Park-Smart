@@ -29,6 +29,7 @@ const defaultHealthChecks = (config) => ({
 
 // Every resource mounted under /api/v1 (and its deprecated /api alias).
 const V1_RESOURCES = [
+  'me',
   'account',
   'slots',
   'bookings',
@@ -108,6 +109,7 @@ function createApp({
   // every route. forwardAsyncErrors sends rejected promises from async
   // handlers to the error middleware.
   const v1 = express.Router();
+  v1.use('/me', require('../routes/meRoutes'));
   v1.use('/account', require('../routes/accountRoutes'));
   v1.use('/slots', require('../routes/slotRoutes'));
   v1.use('/bookings', require('../routes/bookingRoutes'));

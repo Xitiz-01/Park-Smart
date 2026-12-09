@@ -8,7 +8,12 @@
 //   getUser(userId): Promise<ClerkIdentity>
 //   updatePublicMetadata(userId, metadata): Promise<void>
 //   verifyWebhook(req): Promise<WebhookEvent>   (throws when the signature is wrong)
+//   findUserIdByEmail(email): Promise<string | null>        (ops scripts)
+//   createUser(ImportUser): Promise<string>                  (ops scripts; returns the id)
 // }
+//
+// ImportUser: { email, emailVerified, firstName?, lastName?, passwordDigest?,
+//   passwordHasher?, externalId, publicMetadata, banned }
 const crypto = require('node:crypto');
 const { createClerkClient, verifyToken } = require('@clerk/express');
 const { verifyWebhook } = require('@clerk/express/webhooks');
@@ -59,8 +64,36 @@ function createClerkAuthProvider(clerk, { logger } = {}) {
     verifyWebhook(req) {
       return verifyWebhook(req, { signingSecret: clerk.webhookSigningSecret });
     },
+    async findUserIdByEmail(email) {
+      const { data } = await client.users.getUserList({ emailAddress: [email], limit: 1 });
+      return data[0]?.id || null;
+    },
+    async createUser(user) {
+      const created = await client.users.createUser(toCreateUserParams(user));
+      return created.id;
+    },
   };
 }
+
+/**
+ * Clerk's createUser parameters for an imported ParkSmart account. An
+ * unverified email is created "reserved": it can sign in, and nobody else
+ * can claim it, but it isn't marked verified. Without a password digest
+ * the account signs in with an email code or a password reset.
+ */
+const toCreateUserParams = (user) => ({
+  emailAddress: [user.email],
+  emailAddressIdentificationStatus: [user.emailVerified ? 'verified' : 'reserved'],
+  ...(user.firstName && { firstName: user.firstName }),
+  ...(user.lastName && { lastName: user.lastName }),
+  ...(user.passwordDigest
+    ? { passwordDigest: user.passwordDigest, passwordHasher: user.passwordHasher }
+    : { skipPasswordRequirement: true }),
+  externalId: user.externalId,
+  publicMetadata: user.publicMetadata,
+  banned: Boolean(user.banned),
+  skipLegalChecks: true,
+});
 
 /**
  * In-memory stand-in for tests and CI. Tokens are random strings it issued
@@ -110,6 +143,36 @@ function createFakeAuthProvider({ nodeEnv = process.env.NODE_ENV, webhookSigning
     verifyWebhook(req) {
       return verifyWebhook(req, { signingSecret: webhookSigningSecret });
     },
+    /** createUser calls, as Clerk would receive them. */
+    createdUsers: [],
+    async findUserIdByEmail(email) {
+      const wanted = String(email).toLowerCase();
+      for (const raw of users.values()) {
+        if (normalizeClerkUser(raw).email === wanted) return raw.id;
+      }
+      return null;
+    },
+    async createUser(user) {
+      const params = toCreateUserParams(user);
+      const id = `user_${crypto.randomBytes(8).toString('hex')}`;
+      this.createdUsers.push({ id, params });
+      users.set(id, {
+        id,
+        emailAddresses: [
+          {
+            id: `email_${id}`,
+            emailAddress: user.email,
+            verification: { status: user.emailVerified ? 'verified' : 'unverified' },
+          },
+        ],
+        primaryEmailAddressId: `email_${id}`,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        publicMetadata: user.publicMetadata,
+        updatedAt: Date.now(),
+      });
+      return id;
+    },
   };
 }
 
@@ -129,4 +192,10 @@ function createAuthProvider(config, options = {}) {
   return createClerkAuthProvider(config.clerk, options);
 }
 
-module.exports = { createAuthProvider, createClerkAuthProvider, createFakeAuthProvider, sessionFromClaims };
+module.exports = {
+  createAuthProvider,
+  createClerkAuthProvider,
+  createFakeAuthProvider,
+  sessionFromClaims,
+  toCreateUserParams,
+};
