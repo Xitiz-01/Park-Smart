@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advisoriesFrom, evaluate, expiringSoon } from './audit-prod-deps.mjs';
+import { activeIds, advisoriesFrom, evaluate, expiringSoon } from './audit-prod-deps.mjs';
 
 const report = {
   vulnerabilities: {
@@ -70,4 +70,14 @@ test('entries expiring within 30 days are announced, with the days left', () => 
     expiringSoon(allowlist, today).map((e) => `${e.id}:${e.daysLeft}`),
     ['GHSA-soon:30', 'GHSA-today:0'],
   );
+});
+
+test('activeIds lists only entries still in date, for the dependency review step', () => {
+  const allowlist = [
+    { id: 'GHSA-live', expires: '2026-12-31' },
+    { id: 'GHSA-today', expires: '2026-12-09' },
+    { id: 'GHSA-gone', expires: '2026-12-08' },
+    { id: 'GHSA-undated' },
+  ];
+  assert.deepEqual(activeIds(allowlist, new Date('2026-12-09T12:00:00Z')), ['GHSA-live', 'GHSA-today']);
 });

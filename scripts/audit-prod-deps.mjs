@@ -82,6 +82,17 @@ export function evaluate(advisories, allowlist, today = new Date()) {
   return { blocking, allowed, stale };
 }
 
+/**
+ * GHSA ids whose allow-list entry is still in date. CI passes these to the
+ * dependency review step, so both checks honour the same entries and expiry.
+ */
+export function activeIds(allowlist, today = new Date()) {
+  const todayIso = today.toISOString().slice(0, 10);
+  return allowlist
+    .filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.expires || '') && entry.expires >= todayIso)
+    .map((entry) => entry.id);
+}
+
 function auditReport(dir) {
   try {
     return JSON.parse(
@@ -129,5 +140,10 @@ function main(dirs) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2).length ? process.argv.slice(2) : ['frontend', 'backend']);
+  const args = process.argv.slice(2);
+  if (args[0] === '--allowed-ghsas') {
+    console.log(activeIds(JSON.parse(readFileSync(ALLOWLIST_FILE, 'utf8')).advisories || []).join(','));
+  } else {
+    main(args.length ? args : ['frontend', 'backend']);
+  }
 }

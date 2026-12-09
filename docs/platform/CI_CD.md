@@ -88,6 +88,8 @@ Trivy runs as a binary from its immutable GitHub release, checked against a pinn
 | mongodb GHSA-qmhq-mh7j-xr7c (critical) | A crafted SRV record can redirect the driver. Exploiting it needs control of the DNS answers the API host receives; requests and input can't trigger it. A non-SRV `mongodb://` connection string avoids it. | Driver 7.x (mongoose 9), which leads the Dependabot proposal after Phase 4. |
 | react-router GHSA-x8j4-g9rr-8j87 | A ReDoS in client-side route matching, which can only slow the visitor's own tab. | react-router 7, in the same proposal. |
 
+On pull requests, dependency review gets the same in-date ids (`node scripts/audit-prod-deps.mjs --allowed-ghsas`), so an entry expires from both checks at once.
+
 Advisories that had a fix in the current major versions were patched instead: mongoose 8.24.12, mongodb 6.22 (mongoose's copy too, through `overrides`), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend). From 30 days before the date (2026-12-01) every run annotates a warning; the removal is tracked in a GitHub issue with that due date.
 
 Moderate advisories don't fail the build but should be read: today, react-router 6 has advisories that are only fixed in v7.
