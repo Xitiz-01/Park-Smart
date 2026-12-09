@@ -10,7 +10,8 @@ FROM ${NODE_IMAGE} AS base
 WORKDIR /app
 # tini reaps zombies and forwards SIGTERM to node, so graceful shutdown works
 # on hosts that don't offer `--init` (Render, Railway, Fly).
-RUN apk add --no-cache tini
+# apk upgrade picks up Alpine security fixes released since the pinned digest.
+RUN apk upgrade --no-cache && apk add --no-cache tini
 ENV NODE_ENV=production \
     NPM_CONFIG_UPDATE_NOTIFIER=false \
     NPM_CONFIG_FUND=false

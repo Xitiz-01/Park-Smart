@@ -74,13 +74,21 @@ When a change improves a number, move the threshold with it in the same PR: rais
 
 Trivy runs as a binary from its immutable GitHub release, checked against a pinned SHA-256 (`TRIVY_VERSION` and `TRIVY_SHA256` in `ci.yml`), the same way gitleaks is installed. `aquasecurity/trivy-action` isn't used: in March 2026 its tags were force-pushed to credential-stealing code (CVE-2026-33634), so anything referencing it by tag ran the attacker's code. To upgrade Trivy, take the new version's `Linux-64bit.tar.gz` digest from the release's `checksums.txt`.
 
-`.trivyignore.yaml` holds accepted image findings, each with a statement and an `expired_at` date, mirroring the npm audit allow-list: today the two better-auth advisories (by GHSA and CVE id), until 2026-12-31. Only vulnerabilities with a fix fail the build (`--ignore-unfixed`); unfixed ones still show in the log.
+`.trivyignore.yaml` holds accepted image findings, each with a statement and an `expired_at` date, mirroring the npm audit allow-list: today the two better-auth advisories and the mongodb driver's SRV advisory (by GHSA and CVE id), until 2026-12-31. The image build runs `apk upgrade`, so Alpine fixes released after the pinned base digest are picked up. Only vulnerabilities with a fix fail the build (`--ignore-unfixed`); unfixed ones still show in the log.
 
 `publish-image` is the only job with `packages: write`. It retries each push up to three times, because GHCR can refuse a new package's first manifest ("denied") and accept it seconds later; that's what failed the first run on `main`. The package `ghcr.io/xitiz-01/parksmart-api` is public, like the repository; nothing secret is baked into the image (`backend/.dockerignore` excludes `.env*`). Because `release.yml` reuses this workflow, its `ci` job grants `packages: write` too; the job is skipped for tags.
 
 ### The audit allow-list
 
-`.github/audit-allowlist.json` lists advisories we've accepted, each with the GHSA id, the package, the reason and an expiry date. `scripts/audit-prod-deps.mjs` fails on any high or critical advisory that isn't listed, and on any listed one whose date has passed, so every exception gets looked at again. It warns when an entry is no longer needed. Today it holds better-auth's two advisories until 2026-12-31: both need OAuth or OAuth Proxy sign-in, which ParkSmart doesn't enable, and better-auth is removed at the end of Phase 5, when the frontend signs in with Clerk. From 30 days before the date (2026-12-01) every run annotates a warning; the removal is tracked in a GitHub issue with that due date.
+`.github/audit-allowlist.json` lists advisories we've accepted, each with the GHSA id, the package, the reason and an expiry date. `scripts/audit-prod-deps.mjs` fails on any high or critical advisory that isn't listed, and on any listed one whose date has passed, so every exception gets looked at again. It warns when an entry is no longer needed. Today it holds four entries, all until 2026-12-31:
+
+| Advisory | Why it's accepted | What removes it |
+|---|---|---|
+| better-auth GHSA-965c-763c-88jm and GHSA-r4xp-prcw-77qf | Both need OAuth or OAuth Proxy sign-in, which ParkSmart doesn't enable. | Removing better-auth at the end of Phase 5, when the frontend signs in with Clerk. |
+| mongodb GHSA-qmhq-mh7j-xr7c (critical) | A crafted SRV record can redirect the driver. Exploiting it needs control of the DNS answers the API host receives; requests and input can't trigger it. A non-SRV `mongodb://` connection string avoids it. | Driver 7.x (mongoose 9), which leads the Dependabot proposal after Phase 4. |
+| react-router GHSA-x8j4-g9rr-8j87 | A ReDoS in client-side route matching, which can only slow the visitor's own tab. | react-router 7, in the same proposal. |
+
+Advisories that had a fix in the current major versions were patched instead: mongoose 8.24.12, mongodb 6.22 (mongoose's copy too, through `overrides`), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend). From 30 days before the date (2026-12-01) every run annotates a warning; the removal is tracked in a GitHub issue with that due date.
 
 Moderate advisories don't fail the build but should be read: today, react-router 6 has advisories that are only fixed in v7.
 

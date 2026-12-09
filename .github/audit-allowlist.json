@@ -11,6 +11,18 @@
       "package": "better-auth",
       "reason": "OAuth Proxy plugin sign-in as another user. The plugin isn't enabled. better-auth is removed at the end of Phase 5, once sign-in runs on Clerk.",
       "expires": "2026-12-31"
+    },
+    {
+      "id": "GHSA-qmhq-mh7j-xr7c",
+      "package": "mongodb",
+      "reason": "SRV record redirect. Exploiting it needs control of the DNS answers the API host receives for the Atlas SRV name; requests and input can't trigger it. Fixed only in the 7.x driver, which needs mongoose 9: that upgrade (Dependabot #14) leads the Dependabot proposal after Phase 4. Workaround meanwhile: a non-SRV mongodb:// connection string.",
+      "expires": "2026-12-31"
+    },
+    {
+      "id": "GHSA-x8j4-g9rr-8j87",
+      "package": "react-router",
+      "reason": "ReDoS in client-side route matching: a crafted URL can only slow the tab of the visitor who opens it; the server isn't involved. Fixed only in react-router 7, which is in the Dependabot proposal after Phase 4.",
+      "expires": "2026-12-31"
     }
   ]
 }
