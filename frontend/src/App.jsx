@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { Toaster } from './components/ui/sonner';
 import { ConfirmProvider } from './components/kit/ConfirmDialog';
@@ -9,8 +9,8 @@ import { ThemeProvider } from './components/theme/ThemeProvider';
 import { BayLoader } from './components/kit/Loaders';
 
 // Every screen is its own chunk, so the landing page doesn't download the
-// whole app before it can paint. React Router's v7_startTransition keeps the
-// current screen visible while the next one loads.
+// whole app before it can paint. React Router 7 wraps navigations in
+// startTransition, so the current screen stays visible while the next loads.
 // Pages
 // The landing page ships in the entry bundle: it is the first screen most
 // visitors see, so it should not wait for a second round trip.
@@ -178,7 +178,7 @@ const AppRoutes = () => {
 
 function App() {
   return (
-    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Router>
       <ThemeProvider>
         <MotionConfig reducedMotion="user">
           <LazyMotion features={loadMotionFeatures} strict>

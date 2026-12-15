@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { format } from 'date-fns';
 import { Car, Clock, XCircle } from 'lucide-react';
 import { toast } from 'sonner';

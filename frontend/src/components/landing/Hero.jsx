@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Radio, ShieldCheck, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 

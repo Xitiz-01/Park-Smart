@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { Power } from 'lucide-react';
 import { toast } from 'sonner';
 import { vendorsAPI } from '../../services/api';

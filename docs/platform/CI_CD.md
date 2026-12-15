@@ -80,16 +80,15 @@ Trivy runs as a binary from its immutable GitHub release, checked against a pinn
 
 ### The audit allow-list
 
-`.github/audit-allowlist.json` lists advisories we've accepted, each with the GHSA id, the package, the reason and an expiry date. `scripts/audit-prod-deps.mjs` fails on any high or critical advisory that isn't listed, and on any listed one whose date has passed, so every exception gets looked at again. It warns when an entry is no longer needed. Today it holds three entries, all until 2026-12-31:
+`.github/audit-allowlist.json` lists advisories we've accepted, each with the GHSA id, the package, the reason and an expiry date. `scripts/audit-prod-deps.mjs` fails on any high or critical advisory that isn't listed, and on any listed one whose date has passed, so every exception gets looked at again. It warns when an entry is no longer needed. Today it holds better-auth's two entries, until 2026-12-31:
 
 | Advisory | Why it's accepted | What removes it |
 |---|---|---|
 | better-auth GHSA-965c-763c-88jm and GHSA-r4xp-prcw-77qf | Both need OAuth or OAuth Proxy sign-in, which ParkSmart doesn't enable. | Removing better-auth at the end of Phase 5, when the frontend signs in with Clerk. |
-| react-router GHSA-x8j4-g9rr-8j87 | A ReDoS in client-side route matching, which can only slow the visitor's own tab. | react-router 7. |
 
 On pull requests, dependency review gets the same in-date ids (`node scripts/audit-prod-deps.mjs --allowed-ghsas`), so an entry expires from both checks at once.
 
-Advisories with a fix were patched instead: mongoose 9 with the mongodb 7.9 driver (which also fixes the driver's SRV advisory, GHSA-qmhq-mh7j-xr7c), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend). From 30 days before the date (2026-12-01) every run annotates a warning; the removal is tracked in a GitHub issue with that due date.
+Advisories with a fix were patched instead: mongoose 9 with the mongodb 7.9 driver (which also fixes the driver's SRV advisory, GHSA-qmhq-mh7j-xr7c), react-router 7 (GHSA-x8j4-g9rr-8j87 and its older route-matching advisories), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend). From 30 days before the date (2026-12-01) every run annotates a warning; the removal is tracked in a GitHub issue with that due date.
 
 Moderate advisories don't fail the build but should be read: today, react-router 6 has advisories that are only fixed in v7.
 

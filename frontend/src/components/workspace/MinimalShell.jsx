@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import Brand from '@/components/kit/Brand';
 import ThemeToggle from '@/components/kit/ThemeToggle';
 import { cn } from '@/lib/utils';

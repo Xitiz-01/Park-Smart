@@ -1,5 +1,5 @@
 import { Fragment, Suspense, useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { m } from 'motion/react';
 import { ChevronsLeft, ChevronsRight, LogOut, Menu, MoreHorizontal, Search, UserRound } from 'lucide-react';
 import { toast } from 'sonner';

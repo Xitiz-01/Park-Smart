@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { format } from 'date-fns';
 import { Ban, Check, Eye, RefreshCw, X } from 'lucide-react';
 import { toast } from 'sonner';
