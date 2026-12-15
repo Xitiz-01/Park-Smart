@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ArrowRight, CalendarDays, CircleParking, IndianRupee, MapPin, Plus, Zap } from 'lucide-react';
 import { vendorsAPI } from '../../services/api';
 import { Button } from '@/components/ui/button';

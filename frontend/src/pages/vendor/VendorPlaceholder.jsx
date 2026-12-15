@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import { ArrowRight, Receipt, Settings, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/kit/PageHeader';

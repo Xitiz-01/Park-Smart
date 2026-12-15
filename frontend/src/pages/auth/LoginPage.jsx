@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import AuthShell from '../../components/auth/AuthShell';

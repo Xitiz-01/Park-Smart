@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ChevronRight, LogOut, Menu, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Brand from '../ui/Brand';

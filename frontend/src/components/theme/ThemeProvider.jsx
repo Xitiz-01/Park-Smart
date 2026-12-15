@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { applyTheme, isRedesignedPath, readThemePreference, resolveTheme, writeThemePreference } from '@/lib/theme';
 
 const ThemeContext = createContext(null);

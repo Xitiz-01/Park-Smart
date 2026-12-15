@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { format } from 'date-fns';
 import { ArrowRight, CalendarDays, CircleParking, IndianRupee, ShieldCheck, Store, Users } from 'lucide-react';
 import { adminAPI } from '../../services/api';
