@@ -64,7 +64,7 @@ async function signedIn(role) {
   fake.addUser(clerkUser(id));
   const token = fake.signIn(id);
   assert.equal((await request(app).get('/api/v1/me').set('Authorization', `Bearer ${token}`)).status, 200);
-  const user = await User.findOneAndUpdate({ clerkId: id }, { role }, { new: true });
+  const user = await User.findOneAndUpdate({ clerkId: id }, { role }, { returnDocument: 'after' });
   return { token, user };
 }
 

@@ -58,7 +58,7 @@ async function linkExisting(existing, identity) {
   const linked = await User.findOneAndUpdate(
     { _id: existing._id, $or: [{ clerkId: { $exists: false } }, { clerkId: identity.id }] },
     { $set: { clerkId: identity.id, ...identityFields(identity) } },
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   );
   if (!linked) throw new ForbiddenError('This ParkSmart account is linked to a different sign-in');
   return linked;
@@ -81,7 +81,7 @@ async function refresh(user, identity, { logger } = {}) {
           $or: [{ clerkUpdatedAt: { $exists: false } }, { clerkUpdatedAt: { $lt: new Date(identity.updatedAt || 0) } }],
         },
         { $set: identityFields(identity) },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )) || User.findById(user._id)
     );
   } catch (error) {
@@ -131,7 +131,7 @@ async function upsertFromClerk(identity, deps, attempt = 0) {
           ...(identity.updatedAt && { clerkUpdatedAt: new Date(identity.updatedAt) }),
         },
       },
-      { new: true, upsert: true, runValidators: true, includeResultMetadata: true },
+      { returnDocument: 'after', upsert: true, runValidators: true, includeResultMetadata: true },
     );
     const user = result.value;
     const created = !result.lastErrorObject?.updatedExisting;
@@ -178,7 +178,7 @@ async function markDeleted(clerkUserId, deletedAt) {
   return User.findOneAndUpdate(
     { clerkId: clerkUserId, clerkDeletedAt: { $exists: false } },
     { $set: { isActive: false, clerkDeletedAt: deletedAt } },
-    { new: true },
+    { returnDocument: 'after' },
   );
 }
 

@@ -80,11 +80,10 @@ const bookingSchema = new mongoose.Schema(
 );
 
 // Generate unique booking code before save
-bookingSchema.pre('save', function (next) {
+bookingSchema.pre('save', function () {
   if (!this.bookingCode) {
     this.bookingCode = `PKG${new mongoose.Types.ObjectId().toString().slice(-10).toUpperCase()}`;
   }
-  next();
 });
 
 bookingSchema.index({ parkingLocation: 1, startTime: 1, expectedEndTime: 1, status: 1 });

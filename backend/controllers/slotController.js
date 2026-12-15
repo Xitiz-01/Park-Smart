@@ -420,7 +420,7 @@ const createSlot = async (req, res) => {
 const updateSlot = async (req, res) => {
   try {
     const slot = await ParkingSlot.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     });
     if (!slot) return res.status(404).json({ success: false, message: 'Slot not found' });
