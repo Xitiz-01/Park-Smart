@@ -15,13 +15,12 @@ const { createApp } = require('../src/app');
 
 const silent = createLogger({ level: 'silent' });
 
-test('known errors map to stable codes and client-safe messages', () => {
+test('known errors map to stable codes and client-safe messages', async () => {
   const zodError = z.object({ plate: z.string() }).safeParse({}).error;
   const castError = new mongoose.Error.CastError('ObjectId', 'nope', '_id');
-  const invalidDoc = new mongoose.Document(
-    {},
-    new mongoose.Schema({ name: { type: String, required: true } }),
-  ).validateSync();
+  const invalidDoc = await new mongoose.Document({}, new mongoose.Schema({ name: { type: String, required: true } }))
+    .validate()
+    .catch((error) => error);
   let expired;
   try {
     jwt.verify(jwt.sign({}, 's', { expiresIn: -1 }), 's');

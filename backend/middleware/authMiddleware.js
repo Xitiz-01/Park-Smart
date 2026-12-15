@@ -40,7 +40,7 @@ const resolveDomainUser = async (authUser) => {
         isActive: true,
       },
     },
-    { new: true, upsert: true, runValidators: true },
+    { returnDocument: 'after', upsert: true, runValidators: true },
   );
   return user;
 };

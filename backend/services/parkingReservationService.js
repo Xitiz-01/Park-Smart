@@ -74,7 +74,7 @@ const acquireReservation = async ({
       },
     },
     { $push: { reservations: { token, booking: null, user: userId, startTime, endTime, createdAt: new Date() } } },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
   if (!ledger) return null;

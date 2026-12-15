@@ -37,7 +37,11 @@ const updateProfile = async (req, res) => {
     if (req.auth?.provider !== 'clerk') {
       await updateCurrentAuthUser({ headers: req.headers, data: { name, phone } });
     }
-    const user = await User.findByIdAndUpdate(req.user._id, { name, phone }, { new: true, runValidators: true });
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { name, phone },
+      { returnDocument: 'after', runValidators: true },
+    );
     return res.json({ success: true, user: publicUser(user) });
   } catch {
     return res.status(500).json({ success: false, message: 'Unable to update account profile' });

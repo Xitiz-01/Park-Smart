@@ -117,7 +117,7 @@ const updateMyVendorProfile = async (req, res) => {
     const vendorProfile = await VendorProfile.findOneAndUpdate(
       { userId: req.user._id },
       { $set: updates },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     if (!vendorProfile) return res.status(404).json({ success: false, message: 'Vendor profile not found' });
     res.json({ success: true, message: 'Vendor profile updated', vendorProfile });
