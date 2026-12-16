@@ -295,13 +295,21 @@ function parseEnv(source) {
 let cached;
 
 /**
+ * Tests never read backend/.env: a developer's file can point at a real
+ * database, and a test must not reach it.
+ * @param {string | undefined} nodeEnv
+ */
+const readsDotenv = (nodeEnv) => nodeEnv !== 'test';
+
+/**
  * The process config: backend/.env (if present, never overriding real
- * variables) plus process.env, validated once and then cached.
+ * variables, and never under test) plus process.env, validated once and then
+ * cached.
  * @returns {Config}
  */
 function getConfig() {
   if (!cached) {
-    dotenv.config({ path: path.join(__dirname, '..', '..', '.env') });
+    if (readsDotenv(process.env.NODE_ENV)) dotenv.config({ path: path.join(__dirname, '..', '..', '.env') });
     cached = parseEnv(process.env);
   }
   return cached;
@@ -317,4 +325,4 @@ function bootstrapSuperAdminIds() {
   return new Set(list(process.env.BETTER_AUTH_SUPER_ADMIN_USER_IDS || process.env.BETTER_AUTH_ADMIN_USER_IDS));
 }
 
-module.exports = { getConfig, parseEnv, bootstrapSuperAdminIds, EnvValidationError };
+module.exports = { getConfig, parseEnv, bootstrapSuperAdminIds, EnvValidationError, readsDotenv };
