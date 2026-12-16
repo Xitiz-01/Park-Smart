@@ -7,8 +7,13 @@ const { parseEnv } = require('../src/config/env');
 const { createLogger } = require('../src/platform/logger');
 const { deprecatedUsage } = require('../src/platform/http/versioning');
 const { buildOpenApiDocument } = require('../src/platform/openapi');
+const { closeBetterAuth } = require('../auth/betterAuthBridge');
 
 const silent = createLogger({ level: 'silent' });
+// Legacy routes pass through the auth middleware, which loads Better Auth and
+// its Mongo client; close it so the test process can exit.
+test.after(() => closeBetterAuth());
+
 const testApp = () => createApp({ config: parseEnv({ NODE_ENV: 'test' }), logger: silent });
 
 // /api/slots/a/b matches no route, so it reaches the 404 without touching

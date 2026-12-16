@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { parseEnv, EnvValidationError, bootstrapSuperAdminIds } = require('../src/config/env');
+const { parseEnv, EnvValidationError, bootstrapSuperAdminIds, readsDotenv } = require('../src/config/env');
 
 const base = { NODE_ENV: 'development', MONGODB_URI: 'mongodb://127.0.0.1:27017/parksmart' };
 const problemsFor = (source) => {
@@ -103,4 +103,9 @@ test('Redis is optional and validated when set', () => {
     /REDIS_URL: must be a redis:\/\/ or rediss:\/\/ URL/,
   );
   assert.throws(() => parseEnv({ NODE_ENV: 'test', REDIS_KEY_PREFIX: 'PS:prod' }), /REDIS_KEY_PREFIX/);
+});
+
+test('tests never read backend/.env; every other environment does', () => {
+  assert.equal(readsDotenv('test'), false);
+  for (const nodeEnv of ['development', 'production', undefined]) assert.equal(readsDotenv(nodeEnv), true);
 });

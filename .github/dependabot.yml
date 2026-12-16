@@ -16,6 +16,11 @@ updates:
     cooldown:
       default-days: 5
     open-pull-requests-limit: 5
+    # The backend's mongodb driver follows the version mongoose pins, so
+    # mongoose and Better Auth share one copy. It moves with mongoose.
+    ignore:
+      - dependency-name: mongodb
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
     commit-message:
       prefix: build
       include: scope
