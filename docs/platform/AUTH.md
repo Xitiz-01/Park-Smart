@@ -48,6 +48,16 @@ A browser can't set headers on a WebSocket. So with Clerk on, the client sends i
 
 The server, not the client, puts each socket in two rooms: `user:<id>` and `role:<role>`. `availability:changed` is still broadcast to every signed-in socket, so nothing about live availability changes.
 
+What goes to whom (`backend/services/realtimeEvents.js`):
+
+| Event | Sent to | Payload |
+|---|---|---|
+| `availability:changed` | every signed-in socket | `{ locationId, vehicleType }` |
+| `slot:updated` | every signed-in socket | `{ slotId, locationId, status }`, never the booking on the slot |
+| `booking:changed` | `user:<booking owner>`, `role:admin`, `role:super_admin` | `{ bookingId, locationId, status }` |
+
+Anything broadcast to every socket must be safe for any signed-in user to see: no booking details and no one else's ids. Slot responses (`GET /api/v1/slots`, `/slots/nearby`, `/slots/:id`) leave out the booking on a slot too; bookings are read through the bookings API. `tests/slotPrivacy.integration.test.js` covers both.
+
 ## Role changes stay in step
 
 MongoDB changes first. Then `auth/identitySync.js` updates Better Auth's copy of the role (while Better Auth exists) and Clerk's `publicMetadata`. Both writes happen on the server, so an admin signed in either way can manage accounts signed in either way. This applies to:
