@@ -3,6 +3,7 @@ const ParkingLocation = require('../models/ParkingLocation');
 const ParkingSlot = require('../models/ParkingSlot');
 const Vehicle = require('../models/Vehicle');
 const { hasPermission } = require('../auth/permissions');
+const { emitBookingChanged, slotUpdate } = require('../services/realtimeEvents');
 const { parseWindow, isOpenForWindow, regularCapacityFor } = require('../services/parkingAvailabilityService');
 const { acquireReservation, attachBooking, releaseReservation } = require('../services/parkingReservationService');
 const {
@@ -23,12 +24,12 @@ const emitAvailabilityChanged = async (req, booking) => {
   const io = req.app.get('io');
   if (!io) return;
   const locationId = booking.parkingLocation || booking.slot?.parkingLocation;
-  io.emit('booking:changed', { bookingId: booking._id, locationId, status: booking.status });
+  emitBookingChanged(io, booking, locationId);
   if (locationId) io.emit('availability:changed', { locationId, vehicleType: booking.vehicleType });
   if (booking.slot) {
     const slotId = booking.slot._id || booking.slot;
-    const slot = await ParkingSlot.findById(slotId).populate('currentBooking');
-    if (slot) io.emit('slot:updated', slot);
+    const slot = await ParkingSlot.findById(slotId).select('parkingLocation status').lean();
+    if (slot) io.emit('slot:updated', slotUpdate(slot));
   }
 };
 

@@ -6,6 +6,7 @@ const { checkInRecord, checkOutRecord } = require('./bookingController');
 const { validateParkingLocation } = require('../validators/parkingLocationValidator');
 const { getAvailability, parseWindow } = require('../services/parkingAvailabilityService');
 const { canPublishLocation, audit } = require('../services/verificationService');
+const { slotUpdate } = require('../services/realtimeEvents');
 
 const isId = (value) => mongoose.isValidObjectId(value);
 
@@ -18,7 +19,7 @@ const emitSlotChanged = (req, locationId, slot = null) => {
   const io = req.app.get('io');
   if (!io) return;
   io.emit('availability:changed', { locationId, vehicleType: 'ev' });
-  if (slot) io.emit('slot:updated', slot);
+  if (slot) io.emit('slot:updated', slotUpdate(slot));
 };
 
 const addSlotStats = async (locations) => {

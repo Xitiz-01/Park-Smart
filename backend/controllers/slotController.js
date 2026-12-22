@@ -230,7 +230,9 @@ const getAllSlots = async (req, res) => {
     if (typeof status === 'string' && status) filter.status = status;
 
     const slots = await ParkingSlot.find(filter)
-      .populate('currentBooking')
+      // The booking on a slot is private: its owner, the operator and admins
+      // see it through the bookings API, never through slots.
+      .select('-currentBooking')
       .populate('parkingLocation', 'name address status');
     const totalSlots = await ParkingSlot.countDocuments();
     const availableSlots = await ParkingSlot.countDocuments({ status: 'available' });
@@ -270,7 +272,9 @@ const getNearbySlots = async (req, res) => {
     if (typeof status === 'string' && status) filter.status = status;
 
     const slots = await ParkingSlot.find(filter)
-      .populate('currentBooking')
+      // The booking on a slot is private: its owner, the operator and admins
+      // see it through the bookings API, never through slots.
+      .select('-currentBooking')
       .populate('parkingLocation', 'name address status');
     const nearby = slots
       .filter((slot) => Number.isFinite(slot.location?.lat) && Number.isFinite(slot.location?.lng))
@@ -395,7 +399,9 @@ const getExternalNearbyParking = async (req, res) => {
 const getSlotById = async (req, res) => {
   try {
     const slot = await ParkingSlot.findById(req.params.id)
-      .populate('currentBooking')
+      // The booking on a slot is private: its owner, the operator and admins
+      // see it through the bookings API, never through slots.
+      .select('-currentBooking')
       .populate('parkingLocation', 'name address status');
     if (!slot) return res.status(404).json({ success: false, message: 'Slot not found' });
     res.json({ success: true, slot });
