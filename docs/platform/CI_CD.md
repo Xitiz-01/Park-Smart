@@ -70,6 +70,8 @@ Transactions (needed from Phase 7) only work on a replica set. GitHub service co
 
 When a change improves a number, move the threshold with it in the same PR: raise the coverage floor, lower the warning cap. Raise a size budget only on purpose, and say why in the commit (for example, the axios security update added 6.7 kB to the entry chunk). The entry budget went from 116 to 120 kB when the December production dependency group (radix-ui 1.8, lucide-react 1.89, axios 1.22, cn 0.5) took the entry chunk to 116.98 kB; the routes were already lazy-loaded and the landing page is eager on purpose, so there was nothing to move out.
 
+React, react-dom and scheduler build into their own `react-vendor` chunk (`build.rolldownOptions.output.codeSplitting` in `frontend/vite.config.js`), which the page preloads next to the entry. Without it, Vite 8.4 folds react-dom into the entry chunk and Entry JS jumps by about 67 kB, although the page loads nothing more. React also stays cached across deploys, since it changes far less often than app code.
+
 ### Image scanning
 
 Trivy runs as a binary from its immutable GitHub release, checked against a pinned SHA-256 (`TRIVY_VERSION` and `TRIVY_SHA256` in `ci.yml`), the same way gitleaks is installed. `aquasecurity/trivy-action` isn't used: in March 2026 its tags were force-pushed to credential-stealing code (CVE-2026-33634), so anything referencing it by tag ran the attacker's code. To upgrade Trivy, take the new version's `Linux-64bit.tar.gz` digest from the release's `checksums.txt`.
