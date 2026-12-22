@@ -70,6 +70,8 @@ Transactions (needed from Phase 7) only work on a replica set. GitHub service co
 
 When a change improves a number, move the threshold with it in the same PR: raise the coverage floor, lower the warning cap. Raise a size budget only on purpose, and say why in the commit (for example, the axios security update added 6.7 kB to the entry chunk). The entry budget went from 116 to 120 kB when the December production dependency group (radix-ui 1.8, lucide-react 1.89, axios 1.22, cn 0.5) took the entry chunk to 116.98 kB; the routes were already lazy-loaded and the landing page is eager on purpose, so there was nothing to move out.
 
+React, react-dom and scheduler build into their own `react-vendor` chunk (`build.rolldownOptions.output.codeSplitting` in `frontend/vite.config.js`), which the page preloads next to the entry. Without it, Vite 8.4 folds react-dom into the entry chunk and Entry JS jumps by about 67 kB, although the page loads nothing more. React also stays cached across deploys, since it changes far less often than app code.
+
 ### Image scanning
 
 Trivy runs as a binary from its immutable GitHub release, checked against a pinned SHA-256 (`TRIVY_VERSION` and `TRIVY_SHA256` in `ci.yml`), the same way gitleaks is installed. `aquasecurity/trivy-action` isn't used: in March 2026 its tags were force-pushed to credential-stealing code (CVE-2026-33634), so anything referencing it by tag ran the attacker's code. To upgrade Trivy, take the new version's `Linux-64bit.tar.gz` digest from the release's `checksums.txt`.
@@ -84,7 +86,7 @@ Trivy runs as a binary from its immutable GitHub release, checked against a pinn
 
 On pull requests, dependency review gets the same in-date ids (`node scripts/audit-prod-deps.mjs --allowed-ghsas`), so an entry expires from both checks at once.
 
-Advisories with a fix were patched instead: mongoose 9 with the mongodb 7.9 driver (which also fixes the driver's SRV advisory, GHSA-qmhq-mh7j-xr7c), react-router 7 (GHSA-x8j4-g9rr-8j87 and its older route-matching advisories), better-auth 1.7.30 (GHSA-965c-763c-88jm and GHSA-r4xp-prcw-77qf), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend).
+Advisories with a fix were patched instead: mongoose 9 with the mongodb 7.9 driver (which also fixes the driver's SRV advisory, GHSA-qmhq-mh7j-xr7c), react-router 7 (GHSA-x8j4-g9rr-8j87 and its older route-matching advisories), better-auth 1.7.30 (GHSA-965c-763c-88jm and GHSA-r4xp-prcw-77qf), vite 8.4 (GHSA-p4f5-76q4-ffq7), parse5 8.1.1 (GHSA-wp8c-jm64-5g84, reaching the frontend's production tree through better-auth's vitest dependency), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend).
 
 An entry that's added later warns on every run from 30 days before its date, and fails the check once the date passes.
 
