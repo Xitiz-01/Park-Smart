@@ -86,7 +86,7 @@ Trivy runs as a binary from its immutable GitHub release, checked against a pinn
 
 On pull requests, dependency review gets the same in-date ids (`node scripts/audit-prod-deps.mjs --allowed-ghsas`), so an entry expires from both checks at once.
 
-Advisories with a fix were patched instead: mongoose 9 with the mongodb 7.9 driver (which also fixes the driver's SRV advisory, GHSA-qmhq-mh7j-xr7c), react-router 7 (GHSA-x8j4-g9rr-8j87 and its older route-matching advisories), better-auth 1.7.30 (GHSA-965c-763c-88jm and GHSA-r4xp-prcw-77qf), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend).
+Advisories with a fix were patched instead: mongoose 9 with the mongodb 7.9 driver (which also fixes the driver's SRV advisory, GHSA-qmhq-mh7j-xr7c), react-router 7 (GHSA-x8j4-g9rr-8j87 and its older route-matching advisories), better-auth 1.7.30 (GHSA-965c-763c-88jm and GHSA-r4xp-prcw-77qf), vite 8.4 (GHSA-p4f5-76q4-ffq7), parse5 8.1.1 (GHSA-wp8c-jm64-5g84, reaching the frontend's production tree through better-auth's vitest dependency), socket.io 4.8.4 with engine.io 6.6.13, and ws 8.23 (through `overrides` for engine.io-client in the frontend).
 
 An entry that's added later warns on every run from 30 days before its date, and fails the check once the date passes.
 
