@@ -52,9 +52,13 @@ export default defineConfig({
         // React gets its own chunk: it changes far less often than app code,
         // so browsers keep it cached across deploys, and the entry chunk (and
         // its size budget) stays about ParkSmart's code. Without this, Vite
-        // 8.4 folds react-dom into the entry chunk.
+        // 8.4 folds react-dom into the entry chunk. Clerk's React SDK is named
+        // too, so its size budget can find it; it only loads in Clerk builds.
         codeSplitting: {
-          groups: [{ name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+          groups: [
+            { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'clerk', test: /node_modules[\\/]@clerk[\\/]/ },
+          ],
         },
       },
     },

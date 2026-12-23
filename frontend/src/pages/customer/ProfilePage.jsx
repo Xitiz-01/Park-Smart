@@ -102,16 +102,6 @@ export default function ProfilePage() {
                 <StatusBadge status={user?.role || 'customer'} />
               </dd>
             </div>
-            {user?.authUserId && (
-              <div className="sm:col-span-2">
-                <dt className="text-sm text-text-muted">Auth ID</dt>
-                <dd className="mt-1">
-                  <code className="rounded-md bg-surface-sunken px-2 py-1 font-mono text-sm break-all">
-                    {user.authUserId}
-                  </code>
-                </dd>
-              </div>
-            )}
           </dl>
         </Section>
 

@@ -4,8 +4,8 @@ Clerk is replacing Better Auth as ParkSmart's identity provider, in three steps:
 
 | Step | Backend | Frontend | Production sign-in |
 |---|---|---|---|
-| Phase 4 (now) | accepts Clerk tokens **and** Better Auth cookies, on every route and the Socket.IO handshake | Better Auth | Better Auth, unchanged |
-| Phase 5 | both | Clerk | Clerk |
+| Phase 4 | accepts Clerk tokens **and** Better Auth cookies, on every route and the Socket.IO handshake | Better Auth | Better Auth, unchanged |
+| Phase 5 (now) | both | Clerk when the build has `VITE_CLERK_PUBLISHABLE_KEY`, otherwise Better Auth | Better Auth until Clerk production is set up |
 | End of Phase 5 | Better Auth removed | Clerk | Clerk |
 
 Better Auth must be gone before **2026-12-31**, when its audit and Trivy allow-list entries expire (tracked in issue #24).
@@ -117,18 +117,36 @@ Both are dry runs unless given `--apply --confirm-db=<database>`, where the data
 - **Re-running** skips linked accounts. Emails are printed masked (`a***@example.com`).
 - The dry run reads MongoDB and, with Clerk keys, checks which emails Clerk already has. It writes nothing.
 
+## The website
+
+The build picks the sign-in provider: with `VITE_CLERK_PUBLISHABLE_KEY` set it uses Clerk, without it Better Auth. Both run behind one `AuthContext`, so pages don't know which is in use.
+
+| | Better Auth | Clerk |
+|---|---|---|
+| Session | cookie | Bearer token from Clerk's `getToken()`, added to every API request |
+| Profile | `GET /api/account/profile` (every deployed API version has it) | `GET /api/v1/me` |
+| Sign-in and sign-up forms | ParkSmart's own | Clerk's `<SignIn>` and `<SignUp>` inside the same page frame, with `routing="path"` on `/login/*` and `/register/*` |
+| Socket.IO | cookie on the handshake | `auth: { token }`, asked for again on every reconnect |
+
+- **Loading.** `@clerk/react` sits in its own lazy chunk (`clerk-*.js`, budgeted separately), so a Better Auth build never downloads it. Clerk's main script comes from Clerk at run time.
+- **Signed out.** A protected page, or an API 401, sends the browser to `/login?redirect=<path>`. After sign-in it goes back there. Only same-site paths are accepted (`safeRedirect` in `utils/authRouting.js`); anything else falls back to the role's home page.
+- **Suspended.** When the API answers 403 `ACCOUNT_SUSPENDED`, every signed-in page shows the suspended screen, whose only action is signing out. Other profile errors count as signed out.
+- **Theme.** Clerk's components use ParkSmart's CSS variables (`lib/clerk/appearance.js`), so light and dark follow the site.
+
 ## Testing without Clerk
 
 `AUTH_PROVIDER=fake` swaps Clerk for an in-memory provider (`createFakeAuthProvider`). It issues random tokens for users a test adds, and records `publicMetadata` writes. Webhooks still go through Clerk's real verifier, with a test signing secret, so the signature tests are real. The fake provider throws if `NODE_ENV=production`, and the config refuses `AUTH_PROVIDER=fake` in production. CI never needs Clerk keys.
 
 ## Setting up Clerk
 
-None of this is needed until Phase 5. Phase 4 merges with Clerk switched off.
+Without these steps everything keeps using Better Auth.
 
 **Local development (optional).**
 1. Create a Clerk application. It starts as a development instance.
-2. From **API keys**, put `CLERK_SECRET_KEY` (`sk_test_…`) and `CLERK_PUBLISHABLE_KEY` (`pk_test_…`) in `backend/.env`, and set `CLERK_ENABLED=true`.
-3. To try the webhook locally, expose the API with a tunnel and add it as an endpoint (see below).
+2. From **API keys**, put `CLERK_SECRET_KEY` (`sk_test_…`) and `CLERK_PUBLISHABLE_KEY` (`pk_test_…`) in `backend/.env`, and set `CLERK_ENABLED=true`. Set `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`.
+3. Put the same publishable key in `frontend/.env` as `VITE_CLERK_PUBLISHABLE_KEY`. Restart Vite; `/login` now shows Clerk's form.
+4. Under **Paths** in the Clerk dashboard, set the sign-in URL to `/login` and the sign-up URL to `/register`.
+5. To try the webhook locally, expose the API with a tunnel and add it as an endpoint (see below).
 
 **Production (before Phase 5 ships).**
 1. **Production instance.** Clerk's production instances need a domain you own: the frontend moves from `*.vercel.app` to `parksmart.live` or `app.parksmart.live`. Add the DNS records Clerk's **Domains** page lists in Cloudflare, set to "DNS only". Subdomains of one root share sessions, so `api.parksmart.live` works with either.

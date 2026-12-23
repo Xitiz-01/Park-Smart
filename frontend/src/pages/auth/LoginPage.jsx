@@ -1,19 +1,35 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Suspense, lazy, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import AuthShell from '../../components/auth/AuthShell';
 import { useAuth } from '../../context/AuthContext';
-import { getDefaultRoute } from '../../utils/authRouting';
+import { postSignInRoute } from '../../utils/authRouting';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import FormField from '@/components/kit/FormField';
 import PasswordInput from '@/components/kit/PasswordInput';
 
+const ClerkSignIn = lazy(() => import('@/lib/clerk/ClerkForms').then((mod) => ({ default: mod.ClerkSignIn })));
+
 export default function LoginPage() {
+  const { provider } = useAuth();
+  if (provider !== 'clerk') return <PasswordSignIn />;
+  return (
+    <AuthShell title="Sign in" description="Pick up where you left off.">
+      <Suspense fallback={null}>
+        <ClerkSignIn />
+      </Suspense>
+    </AuthShell>
+  );
+}
+
+// Better Auth: ParkSmart's own email and password form.
+function PasswordSignIn() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +43,7 @@ export default function LoginPage() {
     try {
       const user = await login(form);
       toast.success(`Welcome back, ${user.name}!`);
-      navigate(getDefaultRoute(user));
+      navigate(postSignInRoute(user, location.search));
     } catch (err) {
       setError(err.message || 'Sign-in failed. Check your email and password and try again.');
       requestAnimationFrame(() => errorRef.current?.focus());

@@ -3,6 +3,7 @@ const { getBetterAuthSession, promoteBootstrapIdentity, syncAuthIdentityRole } =
 const { requirePermission } = require('../auth/permissions');
 const { bootstrapSuperAdminIds: bootstrapIds } = require('../src/config/env');
 const { findOrCreateByClerkId } = require('../src/platform/auth/provisioning');
+const { ForbiddenError } = require('../src/platform/errors');
 
 const resolveDomainUser = async (authUser) => {
   let user = await User.findOne({ authUserId: authUser.id });
@@ -95,7 +96,8 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Authentication required' });
     }
     if (!identity.user.isActive) {
-      return res.status(403).json({ success: false, message: 'Account has been deactivated' });
+      // A stable code, so the website can show its Suspended screen.
+      return next(new ForbiddenError('Account has been deactivated', { code: 'ACCOUNT_SUSPENDED' }));
     }
     req.auth = identity.authSession;
     req.user = identity.user;

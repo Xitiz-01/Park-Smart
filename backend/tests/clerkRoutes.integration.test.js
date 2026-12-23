@@ -127,6 +127,7 @@ test('/me is the authoritative profile: role, status, onboarding, permissions an
   assert.equal(vendor.body.signedInWith, 'clerk');
   assert.ok(vendor.body.permissions.includes('slot:manage-own'));
   assert.deepEqual(vendor.body.vendor, {
+    businessName: 'Lot Co',
     verificationStatus: 'approved',
     vendorStatus: 'active',
     approved: true,
@@ -142,7 +143,9 @@ test('/me is the authoritative profile: role, status, onboarding, permissions an
   assert.ok(!customer.body.permissions.includes('user:list'));
 
   await User.updateOne({ _id: users.customer._id }, { isActive: false });
-  assert.equal((await as('customer', 'get', '/api/v1/me')).status, 403);
+  const suspended = await as('customer', 'get', '/api/v1/me');
+  assert.equal(suspended.status, 403);
+  assert.equal(suspended.body.error.code, 'ACCOUNT_SUSPENDED', 'the website shows its Suspended screen on this code');
   // The deprecated /api alias serves it too, marked as such.
   const alias = await as('admin', 'get', '/api/me');
   assert.equal(alias.status, 200);

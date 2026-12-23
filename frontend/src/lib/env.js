@@ -10,3 +10,10 @@ const backendOrigin = /^https?:\/\//.test(API_URL) ? API_URL.replace(/\/api\/?$/
 
 export const AUTH_URL = env.REACT_APP_AUTH_URL || backendOrigin;
 export const SOCKET_URL = env.REACT_APP_SOCKET_URL || backendOrigin;
+
+// Clerk's publishable key (pk_test_… / pk_live_…). It is public by design:
+// it only names the Clerk instance. With it set the website signs in through
+// Clerk; without it, through Better Auth as before (until issue #24 removes
+// Better Auth).
+export const CLERK_PUBLISHABLE_KEY = (env.VITE_CLERK_PUBLISHABLE_KEY || '').trim();
+export const AUTH_MODE = CLERK_PUBLISHABLE_KEY ? 'clerk' : 'better-auth';
