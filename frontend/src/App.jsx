@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import { Toaster } from './components/ui/sonner';
 import { ConfirmProvider } from './components/kit/ConfirmDialog';
@@ -17,6 +17,7 @@ import { BayLoader } from './components/kit/Loaders';
 import LandingPage from './pages/LandingPage';
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const AccountSuspended = lazy(() => import('./pages/auth/AccountSuspended'));
 
 // Customer Pages
 const CustomerLayout = lazy(() => import('./components/customer/CustomerLayout'));
@@ -48,23 +49,27 @@ const ParkingLocationEditor = lazy(() => import('./pages/vendor/ParkingLocationE
 const VendorSlots = lazy(() => import('./pages/vendor/VendorSlots'));
 const VendorBookings = lazy(() => import('./pages/vendor/VendorBookings'));
 const VendorVerification = lazy(() => import('./pages/vendor/VendorVerification'));
-import { getDefaultRoute } from './utils/authRouting';
+import { getDefaultRoute, postSignInRoute } from './utils/authRouting';
+import { signInRedirect } from './services/api';
 
 // Dev-only style guide. import.meta.env.DEV is false in production builds, so
 // the page and its chunk are dropped entirely.
 const DesignPage = import.meta.env.DEV ? lazy(() => import('./pages/_design/DesignPage')) : null;
 const loadMotionFeatures = () => import('./lib/motionFeatures').then((mod) => mod.default);
 
-// Protected Route
+const FullPageLoader = () => (
+  <div className="grid min-h-screen place-items-center">
+    <BayLoader />
+  </div>
+);
+
+// Protected Route: signed-out visitors go to sign-in and come back here after.
 const ProtectedRoute = ({ children, roles, approvedVendor = false }) => {
-  const { user, loading } = useAuth();
-  if (loading)
-    return (
-      <div className="grid min-h-screen place-items-center">
-        <BayLoader />
-      </div>
-    );
-  if (!user) return <Navigate to="/login" replace />;
+  const { user, loading, suspended } = useAuth();
+  const location = useLocation();
+  if (loading) return <FullPageLoader />;
+  if (suspended) return <AccountSuspended />;
+  if (!user) return <Navigate to={signInRedirect(location) || '/login'} replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to={getDefaultRoute(user)} replace />;
   if (approvedVendor && user.vendorProfile?.vendorStatus !== 'active') {
     return <Navigate to="/vendor/status" replace />;
@@ -72,109 +77,126 @@ const ProtectedRoute = ({ children, roles, approvedVendor = false }) => {
   return children;
 };
 
-const AppRoutes = () => {
-  const { user } = useAuth();
-
-  return (
-    <Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center">
-          <BayLoader />
-        </div>
-      }
-    >
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={user ? <Navigate to={getDefaultRoute(user)} /> : <LoginPage />} />
-        <Route path="/register" element={user ? <Navigate to={getDefaultRoute(user)} /> : <RegisterPage />} />
-
-        {/* Customer Routes */}
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <CustomerLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<CustomerDashboard />} />
-          <Route path="slots" element={<Navigate to="/dashboard/nearby" replace />} />
-          <Route path="nearby" element={<NearbyMapPage />} />
-          <Route path="parking/:locationId" element={<BookingPage />} />
-          <Route path="book/:slotId" element={<BookingPage legacy />} />
-          <Route path="bookings" element={<MyBookings />} />
-          <Route path="vehicles" element={<VehiclesPage />} />
-          <Route path="profile" element={<ProfilePage />} />
-        </Route>
-
-        {/* Admin Routes */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute roles={['admin', 'super_admin']}>
-              <AdminLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<AdminDashboard />} />
-          <Route path="slots" element={<AdminSlots />} />
-          <Route path="bookings" element={<AdminBookings />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="vendors" element={<AdminVendors />} />
-          <Route path="verifications" element={<AdminVerifications />} />
-        </Route>
-
-        <Route
-          path="/vendor/apply"
-          element={
-            <ProtectedRoute roles={['customer']}>
-              <VendorApplication />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/vendor/status"
-          element={
-            <ProtectedRoute roles={['customer', 'vendor']}>
-              <VendorStatus />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/vendor"
-          element={
-            <ProtectedRoute roles={['vendor']} approvedVendor>
-              <VendorLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<VendorDashboard />} />
-          <Route path="locations" element={<ParkingLocations />} />
-          <Route path="locations/new" element={<ParkingLocationEditor />} />
-          <Route path="locations/:id/edit" element={<ParkingLocationEditor />} />
-          <Route path="slots" element={<VendorSlots />} />
-          <Route path="bookings" element={<VendorBookings />} />
-          <Route path="profile" element={<VendorProfile />} />
-          <Route path="verification" element={<VendorVerification />} />
-          <Route path=":section" element={<VendorPlaceholder />} />
-        </Route>
-
-        {DesignPage && (
-          <Route
-            path="/_design"
-            element={
-              <Suspense fallback={null}>
-                <DesignPage />
-              </Suspense>
-            }
-          />
-        )}
-
-        <Route path="*" element={<Navigate to="/" />} />
-      </Routes>
-    </Suspense>
-  );
+// Sign-in and sign-up: someone already signed in goes on to where they were
+// headed. The trailing /* lets Clerk's forms use their own steps
+// (/login/factor-two, /register/verify-email-address, ...).
+// It doesn't wait on `loading`: the Better Auth form stays mounted while its
+// own submit loads the profile.
+const GuestRoute = ({ children }) => {
+  const { user, suspended } = useAuth();
+  const location = useLocation();
+  if (suspended) return <AccountSuspended />;
+  if (user) return <Navigate to={postSignInRoute(user, location.search)} replace />;
+  return children;
 };
+
+const AppRoutes = () => (
+  <Suspense fallback={<FullPageLoader />}>
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route
+        path="/login/*"
+        element={
+          <GuestRoute>
+            <LoginPage />
+          </GuestRoute>
+        }
+      />
+      <Route
+        path="/register/*"
+        element={
+          <GuestRoute>
+            <RegisterPage />
+          </GuestRoute>
+        }
+      />
+
+      {/* Customer Routes */}
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <CustomerLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<CustomerDashboard />} />
+        <Route path="slots" element={<Navigate to="/dashboard/nearby" replace />} />
+        <Route path="nearby" element={<NearbyMapPage />} />
+        <Route path="parking/:locationId" element={<BookingPage />} />
+        <Route path="book/:slotId" element={<BookingPage legacy />} />
+        <Route path="bookings" element={<MyBookings />} />
+        <Route path="vehicles" element={<VehiclesPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+      </Route>
+
+      {/* Admin Routes */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute roles={['admin', 'super_admin']}>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<AdminDashboard />} />
+        <Route path="slots" element={<AdminSlots />} />
+        <Route path="bookings" element={<AdminBookings />} />
+        <Route path="users" element={<AdminUsers />} />
+        <Route path="vendors" element={<AdminVendors />} />
+        <Route path="verifications" element={<AdminVerifications />} />
+      </Route>
+
+      <Route
+        path="/vendor/apply"
+        element={
+          <ProtectedRoute roles={['customer']}>
+            <VendorApplication />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vendor/status"
+        element={
+          <ProtectedRoute roles={['customer', 'vendor']}>
+            <VendorStatus />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vendor"
+        element={
+          <ProtectedRoute roles={['vendor']} approvedVendor>
+            <VendorLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<VendorDashboard />} />
+        <Route path="locations" element={<ParkingLocations />} />
+        <Route path="locations/new" element={<ParkingLocationEditor />} />
+        <Route path="locations/:id/edit" element={<ParkingLocationEditor />} />
+        <Route path="slots" element={<VendorSlots />} />
+        <Route path="bookings" element={<VendorBookings />} />
+        <Route path="profile" element={<VendorProfile />} />
+        <Route path="verification" element={<VendorVerification />} />
+        <Route path=":section" element={<VendorPlaceholder />} />
+      </Route>
+
+      {DesignPage && (
+        <Route
+          path="/_design"
+          element={
+            <Suspense fallback={null}>
+              <DesignPage />
+            </Suspense>
+          }
+        />
+      )}
+
+      <Route path="*" element={<Navigate to="/" />} />
+    </Routes>
+  </Suspense>
+);
 
 function App() {
   return (

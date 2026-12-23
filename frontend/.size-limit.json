@@ -1,5 +1,6 @@
 [
   { "name": "Entry JS", "path": "build/assets/index-*.js", "gzip": true, "limit": "120 kB" },
-  { "name": "All JS", "path": "build/assets/*.js", "gzip": true, "limit": "435 kB" },
+  { "name": "All JS", "path": ["build/assets/*.js", "!build/assets/clerk-*.js"], "gzip": true, "limit": "440 kB" },
+  { "name": "Clerk JS", "path": "build/assets/clerk-*.js", "gzip": true, "limit": "36 kB" },
   { "name": "All CSS", "path": "build/assets/*.css", "gzip": true, "limit": "32 kB" }
 ]

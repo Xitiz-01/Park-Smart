@@ -33,6 +33,7 @@ const getMe = async (req, res) => {
     permissions: permissionsFor(user.role),
     vendor: vendorProfile
       ? {
+          businessName: vendorProfile.businessName,
           verificationStatus: vendorProfile.verificationStatus,
           vendorStatus: vendorProfile.vendorStatus,
           approved: vendorProfile.verificationStatus === 'approved' && vendorProfile.vendorStatus === 'active',

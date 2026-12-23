@@ -63,12 +63,13 @@ Transactions (needed from Phase 7) only work on a replica set. GitHub service co
 | Check | Where | Current value | Baseline when set |
 |---|---|---|---|
 | Backend coverage floor | `backend/.c8rc.json` | lines and statements 80%, functions 79%, branches 67% | 81.59 / 81.59 / 80.69 / 69.36% (Phase 2) |
-| Frontend lint warnings | `frontend/package.json` (`--max-warnings`) | 59 | 59 |
+| Frontend lint warnings | `frontend/package.json` (`--max-warnings`) | 57 | 59 |
 | Entry JS (gzip) | `frontend/.size-limit.json` | 120 kB | 110.5 kB |
-| All JS (gzip) | same | 435 kB | 422.5 kB |
+| All JS (gzip), without Clerk | same | 440 kB | 422.5 kB |
+| Clerk JS (gzip) | same | 36 kB | 33.4 kB |
 | All CSS (gzip) | same | 32 kB | 30.2 kB |
 
-When a change improves a number, move the threshold with it in the same PR: raise the coverage floor, lower the warning cap. Raise a size budget only on purpose, and say why in the commit (for example, the axios security update added 6.7 kB to the entry chunk). The entry budget went from 116 to 120 kB when the December production dependency group (radix-ui 1.8, lucide-react 1.89, axios 1.22, cn 0.5) took the entry chunk to 116.98 kB; the routes were already lazy-loaded and the landing page is eager on purpose, so there was nothing to move out.
+When a change improves a number, move the threshold with it in the same PR: raise the coverage floor, lower the warning cap. Raise a size budget only on purpose, and say why in the commit (for example, the axios security update added 6.7 kB to the entry chunk). The entry budget went from 116 to 120 kB when the December production dependency group (radix-ui 1.8, lucide-react 1.89, axios 1.22, cn 0.5) took the entry chunk to 116.98 kB; the routes were already lazy-loaded and the landing page is eager on purpose, so there was nothing to move out. Clerk on the website (Phase 5) added a lazy `clerk-*.js` chunk (`@clerk/react`, 33.4 kB), measured on its own because only Clerk builds download it. The same change raised All JS from 435 to 440 kB: the sign-in code and the provider adapters took it from 430.8 to 435.1 kB.
 
 React, react-dom and scheduler build into their own `react-vendor` chunk (`build.rolldownOptions.output.codeSplitting` in `frontend/vite.config.js`), which the page preloads next to the entry. Without it, Vite 8.4 folds react-dom into the entry chunk and Entry JS jumps by about 67 kB, although the page loads nothing more. React also stays cached across deploys, since it changes far less often than app code.
 

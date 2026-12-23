@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Suspense, lazy, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,7 +20,22 @@ export function validateRegistration(form) {
   return errors;
 }
 
+const ClerkSignUp = lazy(() => import('@/lib/clerk/ClerkForms').then((mod) => ({ default: mod.ClerkSignUp })));
+
 export default function RegisterPage() {
+  const { provider } = useAuth();
+  if (provider !== 'clerk') return <PasswordSignUp />;
+  return (
+    <AuthShell title="Create your account" description="Free to sign up. Find and reserve parking in a few taps.">
+      <Suspense fallback={null}>
+        <ClerkSignUp />
+      </Suspense>
+    </AuthShell>
+  );
+}
+
+// Better Auth: ParkSmart's own sign-up form.
+function PasswordSignUp() {
   const { register } = useAuth();
   const navigate = useNavigate();
   const formRef = useRef(null);

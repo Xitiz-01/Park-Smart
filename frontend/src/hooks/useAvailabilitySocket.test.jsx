@@ -1,5 +1,7 @@
 import { act, render } from '@testing-library/react';
+import { io } from 'socket.io-client';
 import useAvailabilitySocket from './useAvailabilitySocket';
+import { setAuthTokenProvider } from '@/services/api';
 
 const sockets = [];
 vi.mock('socket.io-client', () => ({
@@ -88,4 +90,27 @@ test('disabled opens no socket and unmount disconnects', () => {
   rerender(<Probe enabled debounceMs={180} onChange={() => {}} />);
   unmount();
   expect(sockets[0].disconnect).toHaveBeenCalled();
+});
+
+describe('handshake token', () => {
+  afterEach(() => setAuthTokenProvider(null));
+
+  const handshake = () =>
+    new Promise((resolve) => {
+      const { auth } = io.mock.calls.at(-1)[1];
+      auth(resolve);
+    });
+
+  test('sends the session token so the server can identify a Clerk sign-in', async () => {
+    setAuthTokenProvider(async () => 'clerk-token');
+    render(<Probe debounceMs={10} onChange={() => {}} />);
+    vi.useRealTimers();
+    await expect(handshake()).resolves.toEqual({ token: 'clerk-token' });
+  });
+
+  test('sends no token for cookie sign-ins', async () => {
+    render(<Probe debounceMs={10} onChange={() => {}} />);
+    vi.useRealTimers();
+    await expect(handshake()).resolves.toEqual({});
+  });
 });

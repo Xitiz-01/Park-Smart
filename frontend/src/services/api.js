@@ -6,14 +6,50 @@ const API = axios.create({
   withCredentials: true,
 });
 
+// The signed-in provider's token source. Clerk sessions are sent as a
+// Bearer token; Better Auth needs none (its session is a cookie), so the
+// provider stays null in that mode.
+let tokenProvider = null;
+
+/** @param {(() => Promise<string | null>) | null} provider */
+export const setAuthTokenProvider = (provider) => {
+  tokenProvider = provider;
+};
+
+/** A fresh session token, or null when signed out or not using Clerk. */
+export const getAuthToken = async () => {
+  if (!tokenProvider) return null;
+  try {
+    return (await tokenProvider()) || null;
+  } catch {
+    // Offline or signed out mid-request: send it without a token and let
+    // the API answer 401.
+    return null;
+  }
+};
+
+API.interceptors.request.use(async (config) => {
+  const token = await getAuthToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+const AUTH_PAGES = ['/login', '/register'];
+
+/** Where a 401 sends the browser: sign-in, then back to where they were. */
+export const signInRedirect = ({ pathname, search }) => {
+  if (AUTH_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`))) return null;
+  const back = `${pathname}${search || ''}`;
+  return back === '/' ? '/login' : `/login?redirect=${encodeURIComponent(back)}`;
+};
+
 // Handle 401 globally
 API.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
-        window.location.href = '/login';
-      }
+      const target = signInRedirect(window.location);
+      if (target) window.location.href = target;
     }
     return Promise.reject(err);
   },
@@ -21,6 +57,9 @@ API.interceptors.response.use(
 
 // Auth
 export const authAPI = {
+  // The signed-in person as the API sees them (role, status, operator
+  // state). Clerk sign-ins route on this.
+  getMe: () => API.get('/v1/me'),
   getProfile: () => API.get('/account/profile'),
   updateProfile: (data) => API.put('/account/profile', data),
 };
